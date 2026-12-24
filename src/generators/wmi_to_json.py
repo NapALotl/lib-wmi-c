@@ -1,42 +1,38 @@
 import win32com.client
+from win32com.client.dynamic import CDispatch
 import json
 
 DISPATCH = "WbemScripting.SWbemLocator"
+JSON_FILE: str = "wmi_schema.json"
 
-def wmi_to_dict(obj) -> dict:
+def dump_result_to_json(result: dict, json_file: str):
+    with open(json_file, "r", encoding="utf-8") as jf:
+        json.dump(result, jf, indent=4)
+
+def get_namespace_tree(locator: CDispatch, namespace: str) -> dict:
     result = {}
 
-    for prop in obj.Properties_:
-        result[prop.Name] = prop.Value
-
-    
-    return result
-
-def idk(locator: CDispatch, namespace: str):
     cur_namespace: str = namespace
+
     service = locator.ConnectServer(".", namespace)
 
-    for namespace in service.InstancesOf("__NAMESPACE"):
-        print(wmi_to_dict(namespace))
-        for prop in namespace.Properties_:
+    for child in service.InstancesOf("__NAMESPACE"):
+        name = child.Name
+        child_path = cur_namespace + "\\" + name
             
-            idk(locator, namespace=fr'{cur_namespace}\{prop.Value}')
+        result[name] = get_namespace_tree(locator, child_path)
+
+    return result
 
 def main() -> int:
     locator:CDispatch = win32com.client.Dispatch(DISPATCH)
     if not (locator):
         return 1
 
-    result = {
-        "Name" : "root",
-        "Fields" : []
-        }
-
-    idk(locator, "root")
-
-
+    result = get_namespace_tree(locator, "root")
 
     print(result)
+    dump_result_to_json(result, JSON_FILE)
     return 0
 
     
