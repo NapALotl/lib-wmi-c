@@ -2,10 +2,58 @@ import win32com.client
 from win32com.client.dynamic import CDispatch
 from pywintypes import com_error
 
-from dataclasses import dataclass, asdict, field
+from dataclasses import dataclass, field, fields, is_dataclass
 import json
+import logging
+import argparse
+import os
 
-@dataclass 
+logger = logging.getLogger(__name__)
+
+
+DISPATCH = "WbemScripting.SWbemLocator"
+JSON_FILE: str = "wmi_schema.json"
+
+WBEM_FLAT_RETURN_IMMEDIATELY = 0x10
+WBEM_FLAG_USE_AMENDED_QUALIFIERS = 0x20000
+WBEM_FLAG_FORWARD_ONLY = 0x20
+
+CLASS_FLAGS = (
+    WBEM_FLAG_FORWARD_ONLY  |
+    WBEM_FLAT_RETURN_IMMEDIATELY |
+    WBEM_FLAG_USE_AMENDED_QUALIFIERS
+    
+)
+
+
+EXCLUDE_METHODS_FROM_EXPORT = False
+
+
+
+@dataclass(slots=True)
+class WMIError:
+    operation: str
+    hresult: int
+    message: str
+    excepinfo: tuple | None = None
+    argerror: int | None = None
+
+    @classmethod
+    def create_from_error(
+        cls,
+        error: com_error,
+        operation: str
+    ):
+        return cls(
+            operation=operation,
+            hresult=error.hresult & 0xFFFFFFFF,
+            message=error.strerror or str(error),
+            excepinfo=error.excepinfo,
+            argerror=error.argerror
+        )
+
+    
+@dataclass(slots=True) 
 class WMIProperty:
     name: str
     cim_type: int
@@ -13,60 +61,174 @@ class WMIProperty:
     description: str | None = None
     qualifiers: dict = field(default_factory=dict)
 
+@dataclass(slots=True)
+class WMIMethod:
+    name: str
+    description: str | None = None
+    qualifiers : dict = field(default_factory=dict)
 
-@dataclass 
+    input_parameters: list[WMIProperty] = field(default_factory=list)
+    output_parameters: list[WMIProperty] = field(default_factory=list)
+
+
+@dataclass(slots=True) 
 class WMIClass:
     name: str
     description : str | None = None
-    properties: list[WMIProperty] = field(default_factory=list)
+    qualifiers: dict = field(default_factory=dict)
 
-@dataclass
+    properties: list[WMIProperty] = field(default_factory=list)
+    methods: list[WMIMethod] = field(default_factory=list)
+
+@dataclass(slots=True)
 class WMIBranch:
     name : str 
     path : str 
+
     namespaces : list[WMIBranch] = field(default_factory=list)
     classes : list[WMIClass] = field(default_factory=list)
-    error : str | None = None
+    errors : list[WMIError] = field(default_factory=list)
 
 
-    def to_dict(self):
-        return asdict(self)
 
-DISPATCH = "WbemScripting.SWbemLocator"
-JSON_FILE: str = "wmi_schema.json"
 
-WBEM_FLAT_RETURN_IMMEDIATELY = 0x10
-WBEM_FLAG_USE_AMENDED_QUALIFIERS = 0x20000
 
-CLASS_FLAGS = (
-    WBEM_FLAT_RETURN_IMMEDIATELY |
-    WBEM_FLAG_USE_AMENDED_QUALIFIERS
+
+def dataclass_to_dict(obj) -> dict:
+    if (is_dataclass(obj)):
+        result = {}
+        for f in fields(obj):
+            value = getattr(obj, f.name)
+            if value is None or value == {}:
+                continue
+            result[f.name] = value
+        return result
     
-)
+    raise TypeError(f"Unsupported type : {type(obj)}")
+
+
+
+
 
 def dump_result_to_json(result: dict, json_file: str):
     with open(json_file, "w", encoding="utf-8") as jf:
-        json.dump(result, jf, indent=4)
+        json.dump(
+            result, 
+            jf, 
+            default=dataclass_to_dict,
+            indent=4)
 
-def get_classes(service) -> list[WMIClass]:
-    classes = []
-    for cls in service.SubclassesOf("", CLASS_FLAGS):
-        wmi_class = WMIClass(
-            name=cls.Path_.Class
-        )
 
-        for prop in cls.Properties_:
-            class_property = WMIProperty(
+
+def handle_com_error(
+    branch: WMIBranch,
+    error: com_error,
+    operation: str
+):
+    wmi_error = WMIError.create_from_error(
+        error, operation
+    )
+
+    branch.errors.append(wmi_error)
+
+    logger.warning(
+        "%s | %s | 0x%08X | %s",
+        branch.path,
+        operation,
+        wmi_error.hresult,
+        wmi_error.message
+    )
+
+
+
+
+
+def get_qualifiers(obj) -> dict:
+    result = {}
+
+    for qualifier in obj.Qualifiers_:
+        result[qualifier.Name] = qualifier.Value
+
+    return result
+
+
+def get_properties(obj) -> list[WMIProperty]:
+    properties = []
+
+    if obj is None:
+        return properties
+
+    for prop in obj.Properties_:
+        property_qualifiers: dict = get_qualifiers(prop)
+
+        properties.append(
+            WMIProperty(
                 name=prop.Name,
                 cim_type=prop.CIMType,
-                is_array=prop.IsArray
+                is_array=prop.IsArray,
+                description=property_qualifiers.pop("Description", None),
+                qualifiers=property_qualifiers
             )
-            wmi_class.properties.append(class_property)
-        classes.append(wmi_class)
+        )
 
-    return classes
+    return properties
+        
+
+
+def get_methods(obj) -> list[WMIMethod]:
+    methods = []
+    if obj is None:
+        return methods
+
+    for method in obj.Methods_:
+        method_qualifiers: dict = get_qualifiers(method)
+
+        methods.append(
+            WMIMethod(
+                name=method.Name,
+                description=method_qualifiers.pop("Description", None),
+                qualifiers=method_qualifiers,
+                input_parameters=get_properties(method.InParameters),
+                output_parameters=get_properties(method.OutParameters)
+            )
+        )
+
+    return methods
+ 
+
+def get_classes(service):
+    
+    for cls in service.SubclassesOf("", CLASS_FLAGS):
+        class_qualifiers: dict = get_qualifiers(cls)
+
+        name = cls.Path_.Class
+        
+
+        logger.debug(
+            "Reading class %s",
+            name
+        )
+        global EXCLUDE_METHODS_FROM_EXPORT
+
+        yield WMIClass(
+            name=name,
+            description=class_qualifiers.pop("Description", None),
+            qualifiers=class_qualifiers,
+            properties=get_properties(cls),
+            methods=get_methods(cls) if not EXCLUDE_METHODS_FROM_EXPORT else []
+        )
+
+        
+        
+
+
+
+
+
 
 def get_namespace_tree(locator: CDispatch, namespace: str) -> WMIBranch:
+    logger.info("Scanning %s", namespace)
+
     branch = WMIBranch(
         name=namespace.split("\\")[-1],
         path=namespace,
@@ -75,10 +237,25 @@ def get_namespace_tree(locator: CDispatch, namespace: str) -> WMIBranch:
     try:
         service = locator.ConnectServer(".", namespace)
 
+    except com_error as error:
+        handle_com_error(branch, error, "ConnectServer")
+        return branch
+
+
+    try:
 #Get all classes
         branch.classes.extend(get_classes(service))
+    except com_error as error:
+        handle_com_error(branch, error, "GetClasses")
 
-    
+    logger.info(
+    "%s: %d classes, %d properties",
+        namespace,
+        len(branch.classes),
+        sum(len(cls.properties) for cls in branch.classes)
+    )
+
+    try:
 #Get all namespaces
         for child in service.InstancesOf("__NAMESPACE"):
       
@@ -88,27 +265,58 @@ def get_namespace_tree(locator: CDispatch, namespace: str) -> WMIBranch:
                 
 
     except com_error as error:
-        print(f"Error in {namespace}: {error}")
+        handle_com_error(branch, error, "GetNamespaces")
+
     return branch
 
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="lib-wmi-c Python json generator")
+
+    parser.add_argument("--log-level", default="info", type=str.lower, choices=["debug", "info", "warning", "error", "critical"])
+    parser.add_argument("--output", "-o", default=JSON_FILE)
+    parser.add_argument("-n", "--namespace", default="root", help="Root namespace to scan")
+    parser.add_argument("--no-methods", action="store_true")
+
+    return parser.parse_args()
 
 
 
 
 
 def main() -> int:
+    args = parse_args()
+
+    logging.basicConfig(
+        level=args.log_level.upper(),
+        format="[%(asctime)s] [%(levelname)s] %(message)s",
+        datefmt="%H:%M:%S"
+    )
+    output_file = os.path.abspath(args.output)   
+
     locator:CDispatch = win32com.client.Dispatch(DISPATCH)
-    if not (locator):
-        return 1
+    if not locator:
+        logger.error("Failed to create locator!")
+        return 2
     
+    global EXCLUDE_METHODS_FROM_EXPORT
+    EXCLUDE_METHODS_FROM_EXPORT = args.no_methods
 
-    result:WMIBranch = get_namespace_tree(locator, "root")
+    result:WMIBranch = get_namespace_tree(locator, args.namespace)
 
-    dump_result_to_json(result.to_dict(), JSON_FILE)
+    
+    try:
+        dump_result_to_json(result, output_file)
+
+    except OSError as error:
+        logger.error("Failed to write JSON: %s", error)
+        return 3
+    
+    logger.info(f"Successfully created json file '{output_file}'")
     return 0
 
     
 
 
 if __name__ == "__main__":
-    SystemExit(main())
+    raise SystemExit(main())
