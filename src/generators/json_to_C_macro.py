@@ -202,7 +202,7 @@ class MacroBuilderC(MacroBuilderTemplate):
             namespace=branch_name,
             class_name=class_name,
             property_name=prop.name,
-            cim_type=CIMType(c_type).name,
+            cim_type=c_type,
             type_suffix=CIM_TO_C_TYPE.get(prop.cim_type)
         )
 

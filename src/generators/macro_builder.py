@@ -118,8 +118,14 @@ class MacroBuilderTemplate(ABC):
                 ))
 
             for category, file in files.items():
-                tmp_path = os.path.join(self.out_dir, filename_template.substitute(values)) + ".tmp"
+                file.close()
+                values = {
+                    "category" : category,
+                    "category_upper" : category.upper()
+                }
+
                 path = os.path.join(self.out_dir, filename_template.substitute(values))
+                tmp_path = path + ".tmp"
                 os.replace(tmp_path, path)
 
 
