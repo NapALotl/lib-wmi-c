@@ -260,7 +260,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="lib-wmi-c Python Macro generator")
 
     parser.add_argument("--input", "-i", default=JSON_FILE)
-    parser.add_argument("--ouput", "-o", default=GENERATED_DIR)
+    parser.add_argument("--output", "-o", default=GENERATED_DIR)
 
     parser.add_argument("--property-template-file", default=PROPERTY_TEMPLATE_FILE)
     parser.add_argument("--foreach-template-file", default=FOREACH_TEMPLATE_FILE)
