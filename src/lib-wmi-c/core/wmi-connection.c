@@ -69,6 +69,13 @@ HRESULT WMI_get_class_definition_from_service(
     IWbemClassObject** output_class
 )
 {
+
+
+    if (!output_class)
+        return E_POINTER;
+
+    *output_class = NULL;
+
     if (!service || !class_name)
         return E_INVALIDARG;
 

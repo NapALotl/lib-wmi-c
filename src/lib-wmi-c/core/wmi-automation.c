@@ -1,5 +1,7 @@
 #include "needed-wmi-imports.h"
-#include "lib-wmi-c-connection.h"
+#include "wmi-connection.h"
+#include "wmi-enumerator.h"
+#include "wmi-automation.h"
 
 HRESULT WMI_enumerator_loop(
     IEnumWbemClassObject* enumerator,

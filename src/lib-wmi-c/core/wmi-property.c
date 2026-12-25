@@ -1,5 +1,5 @@
 #include "needed-wmi-imports.h"
-
+#include "wmi-convert.h"
 
 HRESULT WMI_get_property_from_class_instance_raw(
     IWbemClassObject* instance,

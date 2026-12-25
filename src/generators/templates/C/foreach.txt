@@ -1,0 +1,7 @@
+#define WMI_FOREACH_${namespace}_${class_name}(consumer, ctx) \
+    WMI_foreach_instance(   \
+        L"${namespace_path}",   \
+        L"${class_name}",   \
+        (consumer), \
+        (ctx)   \
+    )

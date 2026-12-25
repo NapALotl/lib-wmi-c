@@ -1,3 +1,6 @@
+#ifndef COM_H
+#define COM_H
+
 #include<combaseapi.h>
 #include <stdbool.h>
 
@@ -67,3 +70,5 @@ Increase memory usage in an attempt to increase performance
         obj                                 \
     )
 
+
+#endif

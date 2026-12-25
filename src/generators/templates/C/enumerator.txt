@@ -1,0 +1,7 @@
+#define WMI_ENUM_${namespace}_${class_name}_${direction}(service, out) \
+    WMI_GET_ENUMERATOR_${direction}( \
+        (service), \
+        L"${class_name}", \
+        (out) \
+    )
+

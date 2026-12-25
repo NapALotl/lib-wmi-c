@@ -1,0 +1,6 @@
+#define WMI_CONNECT_${namespace_name}(locator, service)  \
+    WMI_CONNECT_NAMESPACE_CURRENT_USER( \
+        (locator),  \
+        L"${namespace_path}",    \
+        (service)   \
+    )

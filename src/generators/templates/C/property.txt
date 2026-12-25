@@ -1,0 +1,8 @@
+// ${description}
+#define WMI_GET_${namespace}_${class_name}_${property_name}_${type_suffix}(instance, out)   \
+    WMI_get_property_from_class_instance(   \
+        (instance), \
+        L"${property_name}",    \
+        ${cim_type},    \
+        &(out)  \
+    )

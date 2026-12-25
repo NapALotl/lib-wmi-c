@@ -10,8 +10,15 @@ HRESULT WMI_get_class_enumerator_from_service(
     bool bidirectional
 )
 {
+    if (!output_enumerator)
+    return E_POINTER;
+
+    *output_enumerator = NULL;
+
     if (!service || !class_name)
         return E_INVALIDARG;
+
+
     HRESULT hr = E_OUTOFMEMORY;
     
     BSTR cls = SysAllocString(class_name);
@@ -102,7 +109,11 @@ HRESULT WMI_collect_instances_from_enumerator(
         if (FAILED(hr))
         {
             for (size_t i = 0; i < total; i++)
+            {
                 IWbemClassObject_Release(output_instances[i]);
+                output_instances[i] = NULL;
+            }
+                
 
             for (ULONG i = 0; i < returned; i++)
                 IWbemClassObject_Release(buffer[i]);
@@ -116,7 +127,12 @@ HRESULT WMI_collect_instances_from_enumerator(
                 IWbemClassObject_Release(buffer[i]);
             
             for (size_t i = 0; i < total; i++)
+            {
                 IWbemClassObject_Release(output_instances[i]);
+                output_instances[i] = NULL;
+        }
+            }
+                
 
             return WBEM_E_BUFFER_TOO_SMALL;
         }
@@ -140,7 +156,11 @@ HRESULT WMI_collect_instances_from_enumerator(
     else
     {
         for (size_t i = 0; i < total; i++)
+        {
             IWbemClassObject_Release(output_instances[i]);
+            output_instances[i] = NULL;
+        }
+            
     }
     return hr;
     
