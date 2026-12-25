@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 DISPATCH = "WbemScripting.SWbemLocator"
 JSON_FILE: str = "wmi_schema.json"
+DEFAULT_LOCALE: str = "MS_409"
 
 WBEM_FLAT_RETURN_IMMEDIATELY = 0x10
 WBEM_FLAG_USE_AMENDED_QUALIFIERS = 0x20000
@@ -43,6 +44,7 @@ class WMIConfig:
     exclude_classes: bool = False
 
     recursive: bool = True
+    locale: str = DEFAULT_LOCALE
 
 
 
@@ -207,7 +209,14 @@ class WMIExporter:
         )
         
         try:
-            service = self.locator.ConnectServer(".", namespace)
+            service = self.locator.ConnectServer(
+                ".", 
+                namespace,
+                "",
+                "",
+                self.config.locale
+                )
+            
 
         except com_error as error:
             handle_com_error(branch, error, "ConnectServer")
@@ -215,6 +224,7 @@ class WMIExporter:
 
 
         try:
+            
     #Get all classes
             branch.classes.extend(self.get_classes(service))
         except com_error as error:
@@ -263,6 +273,33 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--no-recursion", action="store_false")
     parser.add_argument("--compact", action="store_true")
 
+    parser.add_argument(
+        "--locale",
+        default=DEFAULT_LOCALE,
+        type=str.upper,
+        metavar="LOCALE",
+        help=(
+            "WMI localization code (default: %(default)s). "
+            "Common locales: "
+            "MS_409=English, "
+            "MS_407=German, "
+            "MS_40C=French, "
+            "MS_C0A=Spanish, "
+            "MS_410=Italian, "
+            "MS_416=Portuguese (Brazil), "
+            "MS_816=Portuguese (Portugal), "
+            "MS_419=Russian, "
+            "MS_415=Polish, "
+            "MS_413=Dutch, "
+            "MS_41F=Turkish, "
+            "MS_804=Chinese (Simplified), "
+            "MS_404=Chinese (Traditional), "
+            "MS_411=Japanese, "
+            "MS_412=Korean, "
+            "MS_401=Arabic"
+        )
+    )
+
     return parser.parse_args()
 
 
@@ -286,7 +323,8 @@ def main() -> int:
             exclude_properties=args.no_properties,
             exclude_qualifiers=args.no_qualifiers,
 
-            recursive=args.no_recursion
+            recursive=args.no_recursion,
+            locale=args.locale
             
         )
     )    

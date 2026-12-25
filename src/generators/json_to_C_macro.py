@@ -202,8 +202,8 @@ class MacroBuilderC(MacroBuilderTemplate):
             namespace=branch_name,
             class_name=class_name,
             property_name=prop.name,
-            cim_type=c_type,
-            type_suffix=CIM_TO_C_TYPE.get(prop.cim_type)
+            cim_type=CIMType(prop.cim_type).name,
+            type_suffix=c_type
         )
 
 
@@ -260,6 +260,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="lib-wmi-c Python Macro generator")
 
     parser.add_argument("--input", "-i", default=JSON_FILE)
+    parser.add_argument("--ouput", "-o", default=GENERATED_DIR)
 
     parser.add_argument("--property-template-file", default=PROPERTY_TEMPLATE_FILE)
     parser.add_argument("--foreach-template-file", default=FOREACH_TEMPLATE_FILE)
@@ -296,7 +297,7 @@ def main():
     builder = MacroBuilderC(
         wmi_data=wmi_data,
         templates=templates,
-        output_dir=GENERATED_DIR
+        output_dir=args.output
     )
 
     builder.export_macros()
