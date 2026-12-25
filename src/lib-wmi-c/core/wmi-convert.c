@@ -1,8 +1,7 @@
-
+#include "needed-wmi-imports.h"
 #include <stdint.h>
-#include <wbemidl.h>
-#include <oleauto.h>
-#include <windows.h>
+#include <stdbool.h>
+
 
 
 #define WMI_CONVERT_CASE(cim_type, variant_type, c_type, field) \
@@ -50,7 +49,7 @@ HRESULT WMI_convert_variant(
                 LOCALE_INVARIANT,
                 0,
                 (uint64_t*)output
-            )
+            );
         }
             
         case CIM_STRING:
