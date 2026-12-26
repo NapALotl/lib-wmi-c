@@ -138,7 +138,22 @@ class MacroBuilderC(MacroBuilderTemplate):
                     namespace_display=branch.path
                     )
 
+            seen_classes = {}
+
             for cls in branch.classes:
+                key = cls.name.casefold()
+
+                if key in seen_classes:
+                    if cls == seen_classes[key]:
+                        logger.debug("Skipping identical class: %s\\%s", branch.path,cls.name)
+                        continue
+                    logger.warning("Different class definitions found: %s\\%s", branch.path, cls.name)
+
+                else:
+                    seen_classes[key] = cls
+
+
+
                 
                 if self.templates.enumerator_template:
 
@@ -264,11 +279,6 @@ class MacroBuilderC(MacroBuilderTemplate):
             footer = "\n#endif // LIB_WMI_${category_upper}_H\n"
     
             return super().export_macros(filename=filename, header=header, footer=footer)
-
-
-
-
-
 
 
 

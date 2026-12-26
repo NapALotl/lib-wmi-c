@@ -101,8 +101,7 @@ class MacroBuilderTemplate(ABC):
     def check_for_duplicate_macros(self, file_list: list[str]):
 
         MACRO_NAME_PATTERN = re.compile(
-            r"^\s*#\s*define\s+([a-zA-Z_][a-zA-Z0-9_]*)",
-            re.MULTILINE
+           r"^[ \t]*#[ \t]*define[ \t]+([^\s(]+)"
         )
 
         macro_names: dict[str, list[tuple[str, int]]] = {}
