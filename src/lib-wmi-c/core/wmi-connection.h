@@ -22,7 +22,7 @@ HRESULT WMI_COM_init(
 
 
 
-    
+
 
 HRESULT WMI_setup_current_user(
     DWORD coinit,
@@ -139,9 +139,19 @@ HRESULT WMI_get_class_definition_from_service(
     IWbemClassObject** output_class
 );
 
+#define WMI_CONNECT_NAMESPACE_SECURE_DEFAULT(locator, ns, output_service) \
+    WMI_connect_namespace_AND_set_security( \
+        (locator),                \
+        (ns),                     \
+        (output_service)          \
+    )
 
 
-
+static inline HRESULT WMI_connect_namespace_AND_set_security(
+    IWbemLocator* locator,
+    const wchar_t* namespace_path,
+    IWbemServices** output_service
+);
 
 
 

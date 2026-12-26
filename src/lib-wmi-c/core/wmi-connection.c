@@ -204,3 +204,31 @@ error:
     COM_uninit();
     return hr;
 }
+
+
+
+static inline HRESULT WMI_connect_namespace_AND_set_security(
+    IWbemLocator* locator,
+    const wchar_t* namespace_path,
+    IWbemServices** output_service
+)
+{
+    HRESULT hr = WMI_CONNECT_NAMESPACE_CURRENT_USER(
+        locator,
+        namespace_path,
+        output_service
+    );
+
+    if (FAILED(hr))
+        return hr;
+
+    hr = WMI_SET_PROXY_SECURITY_DEFAULT(*output_service);
+
+    if (FAILED(hr))
+    {
+        WMI_RELEASE_SERVICES(*output_service);
+        *output_service = NULL;
+    }
+
+    return hr;
+}

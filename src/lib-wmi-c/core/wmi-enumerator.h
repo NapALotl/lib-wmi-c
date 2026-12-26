@@ -44,4 +44,14 @@ HRESULT WMI_count_instances_from_enumerator(
         (service), (cls), (output_enumerator), true         \
     )
 
+
+
+    
+#define WMI_RELEASE_ENUMERATOR(enumerator) \
+    IEnumWbemClassObject_Release(enumerator)
+
+#define WMI_RELEASE_INSTANCE(instance) \
+    IWbemClassObject_Release(instance)
+
+a
 #endif

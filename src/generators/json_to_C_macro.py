@@ -218,6 +218,7 @@ class MacroBuilderC(MacroBuilderTemplate):
         return self.templates.enumerator_template.substitute(
             namespace=branch_name,
             class_name=class_name,
+            direction=direction,
             direction_lower=direction.lower(),
             description=self.format_description(description)
 
