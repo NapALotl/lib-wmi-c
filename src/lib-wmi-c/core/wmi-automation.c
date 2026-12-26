@@ -53,23 +53,13 @@ HRESULT WMI_foreach_instance(
     if (!namespace_path || !class_name || !consumer)
         return E_POINTER;
 
-    IWbemLocator* locator = NULL;
     IWbemServices* service = NULL;
     IEnumWbemClassObject* enumerator = NULL;
 
-    HRESULT hr = WMI_CREATE_LOCATOR(&locator);
-
-    if (FAILED(hr))
-        goto cleanup;
-
-    hr = WMI_CONNECT_NAMESPACE_CURRENT_USER(
-        locator, namespace_path, &service
+    HRESULT hr = WMI_connect_namespace_AND_set_security(
+        namespace_path,
+        &service
     );
-
-    if (FAILED(hr))
-        goto cleanup;
-
-    hr = WMI_SET_PROXY_SECURITY_DEFAULT(service);
 
     if (FAILED(hr))
         goto cleanup;
@@ -88,13 +78,10 @@ HRESULT WMI_foreach_instance(
 cleanup:
 
     if (enumerator)
-        IEnumWbemClassObject_Release(enumerator);
+        WMI_RELEASE_ENUMERATOR(enumerator);
 
     if (service)
         WMI_RELEASE_SERVICES(service);
-
-    if (locator)
-        WMI_RELEASE_LOCATOR(locator);
 
     return hr;
 }

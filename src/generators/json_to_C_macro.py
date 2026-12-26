@@ -7,8 +7,12 @@ from macro_builder import MacroTemplates, MacroBuilderTemplate
 from wmi_dataclasses import WMIProperty, WMIBranch
 
 import argparse
+import logging
 import json
 import os
+import re
+
+logger = logging.getLogger(__name__)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE_DIR = os.path.join(BASE_DIR, "templates")
@@ -108,8 +112,14 @@ def load_template(file_path: str) -> Template:
 
 
 class MacroBuilderC(MacroBuilderTemplate):
-    def __init__(self, wmi_data, templates, output_dir):
-        super().__init__(wmi_data, templates, output_dir, ["namespaces", "classes", "properties"])
+    def __init__(
+            self, 
+            wmi_data, 
+            templates, 
+            output_dir,
+            allow_duplicate_names
+            ):
+        super().__init__(wmi_data, templates, output_dir, allow_duplicate_names, ["namespaces", "classes", "properties"])
 
 
 
@@ -246,7 +256,7 @@ class MacroBuilderC(MacroBuilderTemplate):
             header = (
                 "#ifndef LIB_WMI_${category_upper}_H\n"
                 "#define LIB_WMI_${category_upper}_H\n\n"
-                '#include "../lib-wmi-c/lib-wmi-c-core.h"\n\n'
+                '#include "lib-wmi-c-core.h"\n\n'
                 "// Automatically generated.\n\n"
             )
 
@@ -254,6 +264,10 @@ class MacroBuilderC(MacroBuilderTemplate):
             footer = "\n#endif // LIB_WMI_${category_upper}_H\n"
     
             return super().export_macros(filename=filename, header=header, footer=footer)
+
+
+
+
 
 
 
@@ -274,15 +288,24 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--enumerator-template-file", default=ENUMERATOR_TEMPLATE_FILE)
 
     parser.add_argument("--allow-missing-templates", action="store_true")
+    parser.add_argument("--allow-duplicate-names", action="store_true", help="Allow duplicate macro names in generated headers.")
 
     return parser.parse_args()
 
 
 
+        
+
 
 
 def main():
     args = parse_args()
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="[%(asctime)s] [%(levelname)s] %(message)s",
+        datefmt="%H:%M:%S"
+    )
 
     try:
         templates = MacroTemplates(
@@ -303,10 +326,13 @@ def main():
     builder = MacroBuilderC(
         wmi_data=wmi_data,
         templates=templates,
-        output_dir=args.output
+        output_dir=args.output,
+        allow_duplicate_names=args.allow_duplicate_names
     )
 
-    builder.export_macros()
+    generated_files = builder.export_macros()
+
+
 
     return 0
     

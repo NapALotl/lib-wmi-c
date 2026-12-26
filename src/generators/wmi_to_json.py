@@ -106,7 +106,17 @@ class WMIExporter:
         self.locator:CDispatch = win32com.client.Dispatch(DISPATCH)
 
 
-    
+    def safe_read(self, read_func, obj, default, context: str):
+        try:
+            return read_func(obj)
+        except com_error as error:
+            logger.warning(
+                "Failed to read %s: %s",
+                context,
+                error
+            )
+            return default
+
 
     def get_qualifiers(self, obj) -> dict:
         result = {}
@@ -175,26 +185,51 @@ class WMIExporter:
 
     def get_classes(self, service):
         if self.config.exclude_classes:
-            return []
-        
+            return
+
         for cls in service.SubclassesOf("", CLASS_FLAGS):
-            class_qualifiers: dict = self.get_qualifiers(cls)
 
-            name = cls.Path_.Class
-            
+            try:
+                name = cls.Path_.Class
 
-            logger.debug(
-                "Reading class %s",
-                name
+            except com_error as error:
+                logger.warning(
+                    "Failed to read class name: %s",
+                    error
+                )
+                continue
+
+            logger.debug("Reading class %s", name)
+
+            class_qualifiers = self.safe_read(
+                self.get_qualifiers,
+                cls,
+                {},
+                f"{name} qualifiers"
             )
-            
+
+            properties = self.safe_read(
+                self.get_properties,
+                cls,
+                [],
+                f"{name} properties"
+            )
+
+            methods = self.safe_read(
+                self.get_methods,
+                cls,
+                [],
+                f"{name} methods"
+            )
 
             yield WMIClass(
                 name=name,
-                description=class_qualifiers.pop("Description", None),
+                description=class_qualifiers.pop(
+                    "Description", None
+                ),
                 qualifiers=class_qualifiers,
-                properties=self.get_properties(cls),
-                methods=self.get_methods(cls)
+                properties=properties,
+                methods=methods
             )
 
         

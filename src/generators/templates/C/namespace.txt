@@ -14,3 +14,36 @@
         L"${namespace_path}",    \
         (output_service)   \
     )
+
+/**
+ * @brief Opens ${namespace_display} with default proxy security.
+ *
+ * @note COM must already be initialized on the calling thread.
+ * @note The locator is managed internally.
+ * @note Release the returned service after use.
+ */
+#define WMI_CONNECT_SECURE_${namespace_name}(output_service) \
+    WMI_connect_namespace_AND_set_security( \
+        L"${namespace_path}", \
+        (output_service) \
+    )
+
+/**
+ * @brief Connects to ${namespace_display} and configures
+ * default proxy security.
+ *
+ * @param locator Initialized IWbemLocator pointer.
+ * @param output_service Pointer to an IWbemServices pointer.
+ * @return HRESULT indicating success or failure.
+ *
+ * @note COM must be initialized on the calling thread.
+ * @note The caller retains ownership of the locator.
+ * @note Release the returned service after use.
+ */
+#define WMI_CONNECT_SECURE_EX_${namespace_name}(locator, output_service) \
+    WMI_connect_namespace_AND_set_security_ex( \
+        (locator), \
+        L"${namespace_path}", \
+        (output_service) \
+    )
+

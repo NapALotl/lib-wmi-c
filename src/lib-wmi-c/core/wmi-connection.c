@@ -2,7 +2,7 @@
 #include "wmi-connection.h"
 #include "../setup/com.h"
 
-HRESULT WMI_connect_namespace(
+HRESULT WMI_connect_namespace_raw(
     IWbemLocator* locator,
     const wchar_t* namespace_path,
     const wchar_t* username,
@@ -174,7 +174,7 @@ HRESULT WMI_setup_current_user(
     if (FAILED(hr))
         return hr;
 
-    hr = WMI_CONNECT_NAMESPACE_CURRENT_USER(
+    hr = WMI_connect_namespace_AND_set_security_ex(
         locator,
         namespace_path,
         output_service
@@ -183,31 +183,16 @@ HRESULT WMI_setup_current_user(
     WMI_RELEASE_LOCATOR(locator);
 
     if (FAILED(hr))
-        goto error;
+        COM_uninit();
 
-    hr = WMI_SET_PROXY_SECURITY_DEFAULT(
-        *output_service
-    );
-
-    if (FAILED(hr))
-        goto error;
 
     return hr;
 
-error:
-    if (*output_service)
-    {
-        WMI_RELEASE_SERVICES(*output_service);
-        *output_service = NULL;
-    }
-
-    COM_uninit();
-    return hr;
 }
 
 
 
-static inline HRESULT WMI_connect_namespace_AND_set_security(
+HRESULT WMI_connect_namespace_AND_set_security_ex(
     IWbemLocator* locator,
     const wchar_t* namespace_path,
     IWbemServices** output_service
@@ -229,6 +214,39 @@ static inline HRESULT WMI_connect_namespace_AND_set_security(
         WMI_RELEASE_SERVICES(*output_service);
         *output_service = NULL;
     }
+
+    return hr;
+}
+
+
+
+HRESULT WMI_connect_namespace_AND_set_security(
+    const wchar_t* namespace_path,
+    IWbemServices** output_service
+)
+{
+    if (!output_service)
+        return E_POINTER;
+
+    *output_service = NULL;
+
+    if (!namespace_path)
+        return E_INVALIDARG;
+
+    IWbemLocator* locator = NULL;
+
+    HRESULT hr = WMI_CREATE_LOCATOR(&locator);
+
+    if (FAILED(hr))
+        return hr;
+
+    hr = WMI_connect_namespace_AND_set_security_ex(
+        locator,
+        namespace_path,
+        output_service
+    );
+
+    WMI_RELEASE_LOCATOR(locator);
 
     return hr;
 }

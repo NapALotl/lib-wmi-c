@@ -8,7 +8,10 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from string import Template
 
+import uuid
 import os
+import re
+
 
 
 
@@ -43,6 +46,7 @@ class MacroBuilderTemplate(ABC):
             wmi_data: WMIBranch,
             templates: MacroTemplates,
             output_dir: str,
+            allow_duplicate_names: bool,
             category_list: list[str]
             ):
         super().__init__()
@@ -61,6 +65,8 @@ class MacroBuilderTemplate(ABC):
         self.out_dir = output_dir
 
         self.categorys = category_list
+
+        self.allow_duplicate_names = allow_duplicate_names
 
 
 
@@ -90,6 +96,52 @@ class MacroBuilderTemplate(ABC):
             .replace("*/", "* /")
             .replace("\\", "/")
         )
+
+
+    def check_for_duplicate_macros(self, file_list: list[str]):
+
+        MACRO_NAME_PATTERN = re.compile(
+            r"^\s*#\s*define\s+([a-zA-Z_][a-zA-Z0-9_]*)",
+            re.MULTILINE
+        )
+
+        macro_names: dict[str, list[tuple[str, int]]] = {}
+
+        for file in file_list:
+            with open(file, "r", encoding="utf-8") as f:
+                for line_number, line in enumerate(f, start=1):
+                    match = MACRO_NAME_PATTERN.match(line)
+
+                    if not match:
+                        continue
+
+                    macro_name = match.group(1)
+
+                    macro_names.setdefault(macro_name, []).append((file, line_number))
+
+        duplicates = {
+            name: locations
+            for name, locations in macro_names.items()
+            if len(locations) > 1
+        }
+
+        for name, locations in duplicates.items():
+
+            message = f"Duplicate macro: {name}\n"
+            message += "\n".join(
+                f"  {file}:{line}"
+                for file, line in locations
+            )
+
+            print(message)
+
+
+        if duplicates and not self.allow_duplicate_names:
+            raise ValueError(
+                f"Found {len(duplicates)} duplicate macro names!"
+            )
+
+    
       
     def export_macros(
             self,
@@ -97,13 +149,14 @@ class MacroBuilderTemplate(ABC):
             header: str,
             footer: str
    
-    ):
+    ) -> list[str]:
         os.makedirs(self.out_dir, exist_ok=True)
 
         filename_template = Template(filename)
         header_template = Template(header)
         footer_template = Template(footer)
 
+        paths: dict[str, tuple[str, str]] = {}
         files = {}
 
 
@@ -112,41 +165,64 @@ class MacroBuilderTemplate(ABC):
 
                 values = {
                     "category" : category,
-                    "category_upper": category.upper()
+                    "category_upper": category.upper(),
+                    "category_lower" : category.lower()
                 }
 
-                tmp_path = os.path.join(self.out_dir, filename_template.substitute(values)) + ".tmp"
+                path = os.path.join(self.out_dir, filename_template.substitute(values))
+                tmp_path = f"{path}.{uuid.uuid4().hex}.tmp"
 
+                paths[category] = (tmp_path, path)
 
+                
                 files[category] = open(tmp_path, "w", encoding="utf-8")
 
                 files[category].write(header_template.substitute(values))
+
 
             for category, macro in self.generate_macros():
                 files[category].write(macro)
                 files[category].write("\n\n")
 
+
+
             for category, file in files.items():
                 file.write(footer_template.substitute(
                     category=category,
-                    category_upper=category.upper()
+                    category_upper=category.upper(),
+                    category_lower=category.lower()
                 ))
 
-            for category, file in files.items():
+            for file in files.values():
                 file.close()
-                values = {
-                    "category" : category,
-                    "category_upper" : category.upper()
-                }
 
-                path = os.path.join(self.out_dir, filename_template.substitute(values))
-                tmp_path = path + ".tmp"
-                os.replace(tmp_path, path)
+
+            self.check_for_duplicate_macros([tmp for tmp, path in paths.values()])
+            
+
+
+            for tmp, path in paths.values():
+                os.replace(tmp, path)
+
+            return [path for tmp, path in paths.values()]
+       
+        
 
 
         finally:
             for file in files.values():
                 file.close()
+
+            for tmp, path in paths.values():
+                try:
+                    os.remove(tmp)
+                except FileNotFoundError:
+                    pass
+
+                except OSError as error:
+                    print("failed to remove temporary file %s: %s", tmp, error)
+
+            
 
 
     

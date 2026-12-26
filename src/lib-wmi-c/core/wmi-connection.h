@@ -45,19 +45,31 @@ HRESULT WMI_setup_current_user(
     )
 
 
+#define WMI_SET_PROXY_SECURITY(proxy, authn_level, imp_level) \
+    CoSetProxyBlanket(                                       \
+        (IUnknown*)(proxy),                                 \
+        RPC_C_AUTHN_WINNT,                                   \
+        RPC_C_AUTHZ_NONE,                                    \
+        NULL,                                               \
+        (authn_level),                                      \
+        (imp_level),                                        \
+        NULL,                                               \
+        EOAC_NONE                                           \
+    )
 
 
+#define WMI_SET_PROXY_SECURITY_DEFAULT(proxy) \
+    WMI_SET_PROXY_SECURITY(                   \
+        (proxy),                             \
+        RPC_C_AUTHN_LEVEL_CALL,               \
+        RPC_C_IMP_LEVEL_IMPERSONATE           \
+    )
 
-#define WMI_SET_PROXY_SECURITY_DEFAULT(service) \
-    CoSetProxyBlanket(                          \
-        (IUnknown*)(service),                   \
-        RPC_C_AUTHN_WINNT,                      \
-        RPC_C_AUTHZ_NONE,                       \
-        NULL,                                   \
-        RPC_C_AUTHN_LEVEL_CALL,                 \
-        RPC_C_IMP_LEVEL_IMPERSONATE,            \
-        NULL,                                   \
-        EOAC_NONE                               \
+#define WMI_SET_PROXY_SECURITY_PRIVATE(proxy) \
+    WMI_SET_PROXY_SECURITY(                   \
+        (proxy),                             \
+        RPC_C_AUTHN_LEVEL_PKT_PRIVACY,        \
+        RPC_C_IMP_LEVEL_IMPERSONATE           \
     )
 
 
@@ -66,7 +78,7 @@ HRESULT WMI_setup_current_user(
 
 
 #define WMI_CONNECT_NAMESPACE_USER(locator, namespace, user, password, output_service) \
-    WMI_connect_namespace(                                          \
+    WMI_connect_namespace_raw(                                          \
         (locator),                                                  \
         (namespace),                                                \
         (user),                                                     \
@@ -80,7 +92,7 @@ HRESULT WMI_setup_current_user(
 
 
 #define WMI_CONNECT_NAMESPACE_CURRENT_USER(locator, namespace, output_service) \
-    WMI_connect_namespace(                                      \
+    WMI_connect_namespace_raw(                                      \
         (locator),                                              \
         (namespace),                                                   \
         NULL,                                                   \
@@ -117,7 +129,7 @@ HRESULT WMI_setup_current_user(
 
 
 
-HRESULT WMI_connect_namespace(
+HRESULT WMI_connect_namespace_raw(
     IWbemLocator* locator,
     const wchar_t* namespace_path,
     const wchar_t* username,
@@ -131,6 +143,17 @@ HRESULT WMI_connect_namespace(
 
 
 
+HRESULT WMI_connect_namespace_AND_set_security_ex(
+    IWbemLocator* locator,
+    const wchar_t* namespace_path,
+    IWbemServices** output_service
+);
+
+HRESULT WMI_connect_namespace_AND_set_security(
+    const wchar_t* namespace_path,
+    IWbemServices** output_service
+);
+
 
 
 HRESULT WMI_get_class_definition_from_service(
@@ -138,21 +161,5 @@ HRESULT WMI_get_class_definition_from_service(
     const wchar_t* class_name,
     IWbemClassObject** output_class
 );
-
-#define WMI_CONNECT_NAMESPACE_SECURE_DEFAULT(locator, ns, output_service) \
-    WMI_connect_namespace_AND_set_security( \
-        (locator),                \
-        (ns),                     \
-        (output_service)          \
-    )
-
-
-static inline HRESULT WMI_connect_namespace_AND_set_security(
-    IWbemLocator* locator,
-    const wchar_t* namespace_path,
-    IWbemServices** output_service
-);
-
-
 
 #endif
