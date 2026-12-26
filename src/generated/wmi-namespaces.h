@@ -1,7 +1,7 @@
 #ifndef LIB_WMI_NAMESPACES_H
 #define LIB_WMI_NAMESPACES_H
 
-#include "lib-wmi-c-core.h"
+#include "../lib-wmi-c/lib-wmi-c-core.h"
 
 // Automatically generated.
 

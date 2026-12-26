@@ -1,7 +1,7 @@
 #ifndef LIB_WMI_PROPERTIES_H
 #define LIB_WMI_PROPERTIES_H
 
-#include "lib-wmi-c-core.h"
+#include "../lib-wmi-c/lib-wmi-c-core.h"
 
 // Automatically generated.
 

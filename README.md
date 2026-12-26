@@ -9,9 +9,15 @@ Want to read CPU information, installed RAM, operating system details or other i
 - **Python tools:** Export a WMI schema to JSON and generate your own headers or other code from it.
 
 > [!WARNING]
-> **Early development — December 26, 2026.** The library has received limited testing. Interfaces, generated headers and the JSON schema may change. Check return values and test on your target Windows installations before relying on it in production.
+> **First development milestone (v0.1.0 candidate) — December 26, 2026.** The initial API and generator workflow are in place, but the library has received limited runtime testing. Interfaces, generated headers and the JSON schema may change. Check return values and test on your target Windows installations before relying on it in production.
 
 ## Getting started
+
+Choose the part you need:
+
+- **Just want to query WMI from C?** Start with the [first example](#your-first-wmi-program-read-cpu-core-counts). No Python or generated headers required.
+- **Want less repetitive code?** Use [automatic iteration](#even-less-boilerplate-automatic-iteration) or the [generated macros](#optional-generated-c-macros).
+- **Want to explore WMI itself?** The [standalone schema exporter](#generating-your-own-headers) works without the C library.
 
 ### What is WMI?
 
@@ -94,7 +100,7 @@ int main(void)
         if (SUCCEEDED(hr))
             printf("CPU cores: %lu\n", (unsigned long)cores);
 
-        IWbemClassObject_Release(instance);
+        WMI_RELEASE_INSTANCE(instance);
         instance = NULL;
         if (FAILED(hr))
             break;
@@ -102,9 +108,9 @@ int main(void)
 
 cleanup:
     if (instance)
-        IWbemClassObject_Release(instance);
+        WMI_RELEASE_INSTANCE(instance);
     if (enumerator)
-        IEnumWbemClassObject_Release(enumerator);
+        WMI_RELEASE_ENUMERATOR(enumerator);
     WMI_RELEASE_SERVICES(service);
     COM_uninit();
 
@@ -167,28 +173,42 @@ The core works with any supported namespace, class and property names. If you pr
 With the generated headers, include `lib-wmi-c.h` instead of `lib-wmi-c-core.h`. In the automatic iteration example above, the property read and foreach call could become:
 
 ```c
-hr = WMI_GET_root_cimv2_Win32_Processor_NumberOfCores_uint32_t(
+hr = WMI_GET_root_CIMV2_Win32_Processor_NumberOfCores_uint32_t(
     instance, &cores
 );
 
-hr = WMI_FOREACH_root_cimv2_Win32_Processor(print_cpu, NULL);
+hr = WMI_FOREACH_root_CIMV2_Win32_Processor(print_cpu, NULL);
 ```
 
-You can also use generated macros for the individual connection and enumeration steps:
+For a namespace connection, choose one of the following three variants. COM must already be initialized on the calling thread:
+
+| Generated macro | What it handles |
+| --- | --- |
+| `WMI_CONNECT_root_CIMV2(locator, &service)` | Connect using an existing locator, without explicitly setting proxy security |
+| `WMI_CONNECT_SECURE_EX_root_CIMV2(locator, &service)` | Connect using an existing locator and apply the default proxy blanket |
+| `WMI_CONNECT_SECURE_root_CIMV2(&service)` | Create and release the locator internally, connect and apply the default proxy blanket |
+
+For example, after initializing COM and any process security required by your application:
 
 ```c
-hr = WMI_CONNECT_root_cimv2(locator, &service);
-/* Check hr, then set the service proxy security. */
-hr = WMI_SET_PROXY_SECURITY_DEFAULT(service);
-/* Check hr before continuing. */
-hr = WMI_GET_ENUMERATOR_root_cimv2_Win32_Processor_FORWARD(
-    service, &enumerator
-);
+IWbemServices* service = NULL;
+HRESULT hr = WMI_CONNECT_SECURE_root_CIMV2(&service);
+if (SUCCEEDED(hr)) {
+    IEnumWbemClassObject* enumerator = NULL;
+    hr = WMI_GET_ENUMERATOR_root_CIMV2_Win32_Processor_FORWARD(
+        service, &enumerator
+    );
+    if (SUCCEEDED(hr)) {
+        /* Read instances and properties here. */
+        WMI_RELEASE_ENUMERATOR(enumerator);
+    }
+    WMI_RELEASE_SERVICES(service);
+}
 ```
 
-These are fragments, not complete programs. The locator and other objects must be valid, and every result should be checked. The generated namespace macro does not set the proxy blanket automatically.
+`SECURE` here means that the default service proxy blanket is applied, not that the connection is necessarily encrypted. The caller still manages COM initialization and cleanup.
 
-The macros use the same C core, return its `HRESULT`, and preserve its ownership rules. Their exact spelling (including namespace capitalization) depends on your exported schema. The templates also generate Doxygen-style comments with parameter documentation and available WMI class or property descriptions, which can help when exploring the generated API in an editor.
+The macros use the same C core, return its `HRESULT`, and preserve its ownership rules. Their exact spelling (including namespace capitalization) depends on your exported schema. The examples here use `root_CIMV2`, as in the bundled snapshot; an export starting at `root\cimv2` may instead produce `root_cimv2`. The templates also generate Doxygen-style comments with parameter documentation and available WMI class or property descriptions, which can help when exploring the generated API in an editor.
 
 See [Generating your own headers](#generating-your-own-headers) to create the optional headers.
 
@@ -205,40 +225,34 @@ See [Generating your own headers](#generating-your-own-headers) to create the op
 
 All four default helpers use `COINIT_MULTITHREADED`. For custom COM flags, use `WMI_COM_init(coinit, init_process_security, out)` or `WMI_setup_current_user(coinit, init_process_security, ns, out)`.
 
-The setup helpers are intended for a quick connection to one namespace. If you need several connections, initialize a locator once and reuse it:
+The setup helpers are intended for the initial connection. Once COM is initialized, you can open additional namespaces without initializing COM again.
+
+| Core connection API | Locator | Proxy security |
+| --- | --- | --- |
+| `WMI_CONNECT_NAMESPACE_CURRENT_USER(locator, ns, out)` | Caller supplies | Caller configures |
+| `WMI_connect_namespace_AND_set_security_ex(locator, ns, out)` | Caller supplies | Default blanket applied |
+| `WMI_connect_namespace_AND_set_security(ns, out)` | Managed internally | Default blanket applied |
+| `WMI_connect_namespace_raw(...)` | Caller supplies | Caller configures |
+
+For example, connect to several namespaces in a standalone application:
 
 ```c
-IWbemLocator* locator = NULL;
 IWbemServices* cimv2 = NULL;
 IWbemServices* wmi = NULL;
 
-HRESULT hr = WMI_INIT_PROCESS_DEFAULT(&locator);
+HRESULT hr = WMI_SETUP_PROCESS_DEFAULT(L"ROOT\\CIMV2", &cimv2);
 if (SUCCEEDED(hr)) {
-    hr = WMI_CONNECT_NAMESPACE_CURRENT_USER(
-        locator, L"ROOT\\CIMV2", &cimv2
-    );
-    if (SUCCEEDED(hr))
-        hr = WMI_SET_PROXY_SECURITY_DEFAULT(cimv2);
-
-    if (SUCCEEDED(hr))
-        hr = WMI_CONNECT_NAMESPACE_CURRENT_USER(
-            locator, L"ROOT\\WMI", &wmi
-        );
-    if (SUCCEEDED(hr))
-        hr = WMI_SET_PROXY_SECURITY_DEFAULT(wmi);
-
-    /* Use the services here if SUCCEEDED(hr). */
-
-    if (wmi)
+    hr = WMI_connect_namespace_AND_set_security(L"ROOT\\WMI", &wmi);
+    if (SUCCEEDED(hr)) {
+        /* Use both services here. */
         WMI_RELEASE_SERVICES(wmi);
-    if (cimv2)
-        WMI_RELEASE_SERVICES(cimv2);
-    WMI_RELEASE_LOCATOR(locator);
+    }
+    WMI_RELEASE_SERVICES(cimv2);
     COM_uninit();
 }
 ```
 
-A service remains usable after releasing the locator that created it. You can also create another locator on an already initialized COM thread.
+If you prefer to reuse the same locator, initialize it with `WMI_INIT_PROCESS_DEFAULT(&locator)` (or the thread variant), use `WMI_connect_namespace_AND_set_security_ex()` for each connection, release the services and locator, then call `COM_uninit()`. The connection functions alone do not initialize COM.
 
 ### Consistent output arguments
 
@@ -270,7 +284,7 @@ COM has several distinct scopes:
 
 `COM_INIT_MULTITHREADED()` and `COM_INIT_APARTMENT_THREADED()` initialize different COM apartment models. The core also exposes `COM_init()` for custom flags and the native Windows APIs remain available.
 
-`COM_INIT_BASIC_SECURITY()` requests default authentication with impersonation. `COM_INIT_PRIVATE_SECURITY()` requests packet privacy at the process-default level. `COM_INIT_SECURITY(authn_level, imp_level, capabilities)` allows you to choose the parameters. The default service proxy helper explicitly uses `RPC_C_AUTHN_WINNT`, `RPC_C_AUTHN_LEVEL_CALL` and `RPC_C_IMP_LEVEL_IMPERSONATE`; it does not automatically inherit a stricter requested process authentication level. Use a suitable custom proxy blanket when stronger protection or remote credentials are required.
+`COM_INIT_BASIC_SECURITY()` requests default authentication with impersonation. `COM_INIT_PRIVATE_SECURITY()` requests packet privacy at the process-default level. `COM_INIT_SECURITY(authn_level, imp_level, capabilities)` allows you to choose the parameters. The default service proxy helper explicitly uses `RPC_C_AUTHN_WINNT`, `RPC_C_AUTHN_LEVEL_CALL` and `RPC_C_IMP_LEVEL_IMPERSONATE`; it does not automatically inherit a stricter requested process authentication level. `WMI_SET_PROXY_SECURITY_PRIVATE(proxy)` requests packet privacy, and `WMI_SET_PROXY_SECURITY(proxy, authn_level, imp_level)` allows those two levels to be selected explicitly. These helpers use current-user authentication with `RPC_C_AUTHN_WINNT`; custom remote credentials may need native `CoSetProxyBlanket()` and separate settings on other proxies, such as enumerators.
 
 Process security can only be initialized once. The process setup helpers treat `RPC_E_TOO_LATE` as a failure, even if an existing configuration is usable. Choose the thread setup in an application that already manages its own process security. The thread setup still calls `CoInitializeEx()`; use matching apartment flags if COM is already initialized. For full manual control, call the core functions on an already initialized thread without invoking another setup helper.
 
@@ -278,7 +292,7 @@ Each successful COM initialization (including `S_FALSE`) requires one `COM_unini
 
 The manual workflow is COM initialization → process security (if owned by your application) → locator → namespace connection → proxy blanket → queries. The library does not grant administrator privileges or override WMI namespace permissions.
 
-`WMI_connect_namespace()` exposes locale, authority, connection flags, credentials and context. `WMI_CONNECT_NAMESPACE_USER()` supplies explicit credentials; it does not implement a complete remote authentication policy. Use current-user connections for local queries, and configure appropriate authentication on relevant proxies for remote connections.
+`WMI_connect_namespace_raw()` exposes locale, authority, connection flags, credentials and context. `WMI_CONNECT_NAMESPACE_USER()` supplies explicit credentials; it does not implement a complete remote authentication policy. Use current-user connections for local queries, and configure appropriate authentication on relevant proxies for remote connections.
 
 ### Enumerators and class definitions
 
@@ -286,7 +300,7 @@ The manual workflow is COM initialization → process security (if owned by your
 
 `WMI_GET_ENUMERATOR_FORWARD()` creates a forward-only instance enumerator for sequential reads. `WMI_GET_ENUMERATOR_BIDIRECTIONAL()` allows resetting and revisiting instances. Both call `WMI_get_class_enumerator_from_service()`.
 
-`WMI_get_next_instance_from_enumerator(enumerator, &returned, &instance)` reads one instance. Check for failure and then check `returned` to detect the end. Release each returned instance and the enumerator when finished.
+`WMI_get_next_instance_from_enumerator(enumerator, &returned, &instance)` reads one instance. Check for failure and then check `returned` to detect the end. Release each returned instance with `WMI_RELEASE_INSTANCE(instance)` and the enumerator with `WMI_RELEASE_ENUMERATOR(enumerator)` when finished.
 
 The core also provides `WMI_count_instances_from_enumerator()` and `WMI_collect_instances_from_enumerator()` for **bidirectional** enumerators. They reset the enumerator, and collection writes into a caller-provided array with an explicit capacity. Release the collected instances after success. These helpers are more specialized than ordinary forward iteration.
 
@@ -364,7 +378,7 @@ python src/generators/wmi_to_json.py -n 'root\cimv2' --no-recursion --no-methods
 
 This produces `wmi_schema.json` for a common namespace and is a smaller starting point than a complete export. To scan accessible namespaces recursively from `root`, run the exporter without arguments.
 
-The exporter collects **schema metadata**, not live property values: namespaces, classes, properties, CIM types, array flags, methods, parameters, qualifiers and available descriptions. The available information depends on installed providers, Windows version, permissions and localization resources. Check the recorded `errors` fields for partial results and access failures.
+The exporter collects **schema metadata**, not live property values: namespaces, classes, properties, CIM types, array flags, methods, parameters, qualifiers and available descriptions. The available information depends on installed providers, Windows version, permissions and localization resources. Check the recorded `errors` fields for partial results and access failures, and inspect the console warnings as well: some class-level read failures are logged and replaced with empty metadata rather than being recorded in the JSON. Identical class definitions returned by WMI are retained in the schema export.
 
 | Argument | Description |
 | --- | --- |
@@ -396,13 +410,42 @@ This step reads the JSON file, not WMI, so it can also run on another system usi
 | `wmi-classes.h` | Forward/bidirectional enumerator and foreach macros |
 | `wmi-properties.h` | Typed property getters |
 
-By default, the headers are written to `src/generated/`. Use `-o` or `--output` for another directory; if you move them, make sure the generated relative includes and the public umbrella header still resolve correctly.
+By default, the headers are written to `src/generated/`. Use `-o` or `--output` for another directory. Generated headers include `lib-wmi-c-core.h` by name, so add the core directory to your compiler include paths. The umbrella header `lib-wmi-c.h` references `../generated/`; when using a custom output directory, include the individual generated headers instead or adjust the umbrella header.
 
 The generator skips arrays and unsupported property types. It does not generate method invocation wrappers. It uses Doxygen-style comments in the default templates, including available class and property descriptions. Namespace comments are constructed from their paths.
 
 The default templates can be overridden with `--property-template-file`, `--foreach-template-file`, `--namespace-template-file` and `--enumerator-template-file`. `--allow-missing-templates` permits generation with an incomplete template set. Run `python src/generators/json_to_C_macro.py --help` for all options.
 
-Include `lib-wmi-c.h` when all three generated headers are present, or use individual generated headers alongside the core. Review and compile-test them: unusual provider identifiers and duplicate macro names may need additional handling. Generated names reflect a schema snapshot, not a promise that every target machine supports those properties.
+Include `lib-wmi-c.h` when all three generated headers are present, or use individual generated headers alongside the core. Review and compile-test them: the generator checks duplicate names, but does not implement a full C identifier or preprocessor validator. Generated names reflect a schema snapshot, not a promise that every target machine supports those properties.
+
+#### Duplicate definitions and validation
+
+WMI can return the same class definition more than once in a namespace. The JSON exporter retains those definitions; the C generator skips a repeated class if it has the same name (case-insensitive lookup) and compares equal as a dataclass to the first definition. This also avoids generating the properties of that identical class twice. If a same-named class differs, the generator warns and continues; the final macro-name check can then catch collisions.
+
+Generated names use readable underscores in place of namespace separators. This is not a mathematically unique encoding, so distinct WMI targets can theoretically produce identical macro names. All three temporary headers are therefore scanned for duplicate `#define` names, including non-ASCII names. If duplicates are detected, the generator prints the name and every detected file/line location and fails by default.
+
+```powershell
+# Optional escape hatch: report duplicates but still publish the headers.
+python src/generators/json_to_C_macro.py --input wmi_schema.json --allow-duplicate-names
+```
+
+> [!CAUTION]
+> Only use `--allow-duplicate-names` after inspecting the reported definitions. Different macros with the same name can cause compiler diagnostics or override each other. The option does not resolve a collision.
+
+The generator writes UUID-named temporary files, closes and validates them, and only then replaces the existing headers. Remaining temporary files are cleaned up in `finally`. Validation failures leave the old headers untouched; replacement is atomic per file, not a transaction over all three files. The check is designed for the default templates, not as a full C preprocessor.
+
+#### Reference snapshot
+
+The bundled Windows schema-derived headers in the December 26, 2026 source snapshot contain the following counts (excluding one include guard per header):
+
+| Header | API macros | Lines, including comments |
+| --- | ---: | ---: |
+| `wmi-namespaces.h` | 294 | 5,007 |
+| `wmi-classes.h` | 37,401 | 735,562 |
+| `wmi-properties.h` | 82,782 | 1,572,867 |
+| **Total** | **120,477** | **2,313,436** |
+
+No duplicate macro names were found across these headers. Counts vary by Windows installation, providers, locale, schema export flags and template options. Use the core or generate only the namespaces you need if the full headers are too large for your editor or build workflow.
 
 ### 3. Build your own generator (optional)
 
@@ -435,7 +478,14 @@ lib-wmi-c/
 
 ## Development status
 
-The library is in early development. Important areas for further testing include COM resource management, security configurations, conversions, enumerators, generated header validity and Windows/provider compatibility. The examples describe the current API but have not been compiled or run on Windows as part of this documentation revision.
+The first milestone is focused on local WMI access, a standalone schema exporter and a template-driven, validated C macro generator. The architecture is intended to remain small and extensible rather than wrap every WMI operation.
+
+- The developer has reported successful recursive generation from `root` on Windows 11. The bundled snapshot was independently scanned and contains no duplicate macro names.
+- Generator tests using synthetic schema dataclasses covered repeated identical classes, Unicode names, genuine name collisions, preserving existing headers on validation failure, temporary-file cleanup and the duplicate override.
+- An isolated Clang check of the generated headers passed with the nested-comment warning disabled (two imported descriptions contain a literal `/*` sequence). This used an empty core-header stub, not a Windows SDK or a test of expanded WMI calls.
+- Full native Windows compilation, runtime tests, a compatibility matrix across providers and Windows versions, and a complete JSON import test were not performed as part of this documentation review.
+
+The first release is not a complete WMI SDK: the C core does not yet provide typed array/object access, method invocation wrappers, a dedicated WQL query API or a complete remote-WMI authentication layer. The Python exporter can still describe methods and unsupported property types. For operations outside the core, the native COM interfaces remain available.
 
 ---
 

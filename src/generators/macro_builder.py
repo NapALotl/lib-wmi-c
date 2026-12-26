@@ -93,8 +93,9 @@ class MacroBuilderTemplate(ABC):
 
         return (
             " ".join(description.split())
-            .replace("*/", "* /")
             .replace("\\", "/")
+            .replace("*/", "* /")
+            .replace("/*", "/ *")
         )
 
 
