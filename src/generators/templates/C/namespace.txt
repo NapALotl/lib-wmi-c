@@ -1,6 +1,16 @@
-#define WMI_CONNECT_${namespace_name}(locator, service)  \
+/**
+ * @brief Connects to the WMI namespace ${namespace_display}.
+ *
+ * @param locator Initialized IWbemLocator pointer.
+ * @param output_service Pointer to an IWbemServices pointer.
+ * @return HRESULT indicating success or failure.
+ *
+ * @note Does not configure proxy security.
+ * @note Release the returned service after use.
+ */
+#define WMI_CONNECT_${namespace_name}(locator, output_service)  \
     WMI_CONNECT_NAMESPACE_CURRENT_USER( \
         (locator),  \
         L"${namespace_path}",    \
-        (service)   \
+        (output_service)   \
     )

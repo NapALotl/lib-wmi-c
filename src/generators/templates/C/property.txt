@@ -1,8 +1,18 @@
-// ${description}
-#define WMI_GET_${namespace}_${class_name}_${property_name}_${type_suffix}(instance, out)   \
+/**
+ * @brief Reads the ${property_name} property of ${class_name}.
+ *
+ * ${description}
+ *
+ * @param instance IWbemClassObject pointer.
+ * @param output_value Pointer to a ${type_suffix} variable.
+ * @return HRESULT indicating success or failure.
+ *
+ * CIM type: ${cim_type}
+ */
+#define WMI_GET_${namespace}_${class_name}_${property_name}_${type_suffix}(instance, output_value)   \
     WMI_get_property_from_class_instance(   \
         (instance), \
         L"${property_name}",    \
         ${cim_type},    \
-        &(out)  \
+        (output_value)  \
     )

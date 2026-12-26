@@ -1,7 +1,18 @@
-#define WMI_ENUM_${namespace}_${class_name}_${direction}(service, out) \
+/**
+ * @brief Creates a ${direction_lower} enumerator for ${class_name}.
+ *
+ * ${description}
+ *
+ * @param service Connected IWbemServices pointer.
+ * @param output_enumerator Pointer to an enumerator pointer.
+ * @return HRESULT indicating success or failure.
+ *
+ * @note Release the returned enumerator after use.
+ */
+#define WMI_GET_ENUMERATOR_${namespace}_${class_name}_${direction}(service, output_enumerator) \
     WMI_GET_ENUMERATOR_${direction}( \
         (service), \
         L"${class_name}", \
-        (out) \
+        (output_enumerator) \
     )
 

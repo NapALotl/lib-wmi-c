@@ -75,6 +75,21 @@ class MacroBuilderTemplate(ABC):
     def generate_macros(self):
         pass
 
+
+    def format_description(
+        self,
+        description: str | None,
+        fallback: str = "No description available."
+    ) -> str:
+        
+        if not description or not description.strip():
+            description = fallback
+
+        return (
+            " ".join(description.split())
+            .replace("*/", "* /")
+            .replace("\\", "/")
+        )
       
     def export_macros(
             self,

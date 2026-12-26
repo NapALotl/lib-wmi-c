@@ -1,4 +1,5 @@
 #include "needed-wmi-imports.h"
+#include "wmi-connection.h"
 #include "../setup/com.h"
 
 HRESULT WMI_connect_namespace(
@@ -99,4 +100,107 @@ HRESULT WMI_get_class_definition_from_service(
         return hr;
         
     
+}
+
+
+
+HRESULT WMI_COM_init(
+    DWORD coinit,
+    BOOL init_process_security,
+    IWbemLocator** output_locator
+)
+{
+    if (!output_locator)
+        return E_POINTER;
+
+    *output_locator = NULL;
+
+    HRESULT hr = COM_init(coinit);
+
+    if (FAILED(hr))
+        return hr;
+
+    if (init_process_security)
+    {
+        hr = COM_INIT_BASIC_SECURITY();
+
+        if (FAILED(hr))
+            goto error;
+    }
+
+    hr = WMI_CREATE_LOCATOR(output_locator);
+
+    if (FAILED(hr))
+        goto error;
+
+    return hr;
+
+error:
+    if (*output_locator)
+    {
+        WMI_RELEASE_LOCATOR(*output_locator);
+        *output_locator = NULL;
+    }
+
+    COM_uninit();
+    return hr;
+}
+
+
+
+HRESULT WMI_setup_current_user(
+    DWORD coinit,
+    BOOL init_process_security,
+    const wchar_t* namespace_path,
+    IWbemServices** output_service
+)
+{
+    if (!output_service)
+        return E_POINTER;
+
+    *output_service = NULL;
+
+    if (!namespace_path)
+        return E_INVALIDARG;
+
+    IWbemLocator* locator = NULL;
+
+    HRESULT hr = WMI_COM_init(
+        coinit,
+        init_process_security,
+        &locator
+    );
+
+    if (FAILED(hr))
+        return hr;
+
+    hr = WMI_CONNECT_NAMESPACE_CURRENT_USER(
+        locator,
+        namespace_path,
+        output_service
+    );
+
+    WMI_RELEASE_LOCATOR(locator);
+
+    if (FAILED(hr))
+        goto error;
+
+    hr = WMI_SET_PROXY_SECURITY_DEFAULT(
+        *output_service
+    );
+
+    if (FAILED(hr))
+        goto error;
+
+    return hr;
+
+error:
+    if (*output_service)
+    {
+        WMI_RELEASE_SERVICES(*output_service);
+        *output_service = NULL;
+    }
+
+    COM_uninit();
+    return hr;
 }

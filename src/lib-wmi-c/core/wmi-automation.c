@@ -57,13 +57,13 @@ HRESULT WMI_foreach_instance(
     IWbemServices* service = NULL;
     IEnumWbemClassObject* enumerator = NULL;
 
-    HRESULT hr = WMI_CREATE_LOCATOR(locator);
+    HRESULT hr = WMI_CREATE_LOCATOR(&locator);
 
     if (FAILED(hr))
         goto cleanup;
 
     hr = WMI_CONNECT_NAMESPACE_CURRENT_USER(
-        locator, namespace_path, service
+        locator, namespace_path, &service
     );
 
     if (FAILED(hr))
@@ -75,7 +75,7 @@ HRESULT WMI_foreach_instance(
         goto cleanup;
 
     hr = WMI_GET_ENUMERATOR_FORWARD(
-        service, class_name, enumerator
+        service, class_name, &enumerator
     );
 
     if (FAILED(hr))

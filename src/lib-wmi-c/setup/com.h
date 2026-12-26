@@ -51,24 +51,48 @@ Increase memory usage in an attempt to increase performance
 
 
 
-#define COM_CREATE_INSTANCE(clsid, context, iid, obj)   \
+#define COM_CREATE_INSTANCE(clsid, context, iid, output_obj)   \
     CoCreateInstance(                                   \
         &(clsid),                                       \
         NULL,                                           \
         (context),                                      \
         &(iid),                                         \
-        (void**)&(obj)                                  \
+        (void**)(output_obj)                                   \
     )
 
 
 
-#define COM_CREATE_INPROC(clsid, iid, obj)  \
+#define COM_CREATE_INPROC(clsid, iid, output_obj)  \
     COM_CREATE_INSTANCE(                    \
         clsid,                              \
         CLSCTX_INPROC_SERVER,               \
         iid,                                \
-        obj                                 \
+        (output_obj)                                 \
     )
 
+
+#define COM_INIT_SECURITY(authn_level, imp_level, capabilities) \
+    CoInitializeSecurity(                                       \
+        NULL, -1, NULL, NULL,                                   \
+        (authn_level),                                          \
+        (imp_level),                                            \
+        NULL, (capabilities), NULL                              \
+    )
+
+
+#define COM_INIT_BASIC_SECURITY()           \
+    COM_INIT_SECURITY(                      \
+        RPC_C_AUTHN_LEVEL_DEFAULT,          \
+        RPC_C_IMP_LEVEL_IMPERSONATE,        \
+        EOAC_NONE                           \
+    )
+
+#define COM_INIT_PRIVATE_SECURITY()         \
+    COM_INIT_SECURITY(                      \
+        RPC_C_AUTHN_LEVEL_PKT_PRIVACY,      \
+        RPC_C_IMP_LEVEL_IMPERSONATE,        \
+        EOAC_NONE                           \
+    )
+       
 
 #endif

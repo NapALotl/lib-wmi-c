@@ -34,14 +34,14 @@ HRESULT WMI_count_instances_from_enumerator(
     size_t* total_instances
 );
 
-#define WMI_GET_ENUMERATOR_FORWARD(service, cls, out) \
+#define WMI_GET_ENUMERATOR_FORWARD(service, cls, output_enumerator) \
     WMI_get_class_enumerator_from_service(            \
-        (service), (cls), &(out), false              \
+        (service), (cls), (output_enumerator), false  \
     )
 
-#define WMI_GET_ENUMERATOR_BIDIRECTIONAL(service, cls, out) \
+#define WMI_GET_ENUMERATOR_BIDIRECTIONAL(service, cls, output_enumerator) \
     WMI_get_class_enumerator_from_service(                  \
-        (service), (cls), &(out), true                     \
+        (service), (cls), (output_enumerator), true         \
     )
 
 #endif

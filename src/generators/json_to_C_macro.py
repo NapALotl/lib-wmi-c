@@ -124,7 +124,8 @@ class MacroBuilderC(MacroBuilderTemplate):
             if self.templates.namespace_template:
                 yield "namespaces",  self.generate_namespace_macro(
                     branch_name=branch_name, 
-                    branch_path=branch_path
+                    branch_path=branch_path,
+                    namespace_display=branch.path
                     )
 
             for cls in branch.classes:
@@ -135,7 +136,8 @@ class MacroBuilderC(MacroBuilderTemplate):
                         yield "classes", self.generate_enumerator_macro(
                             branch_name=branch_name,
                             class_name=cls.name,
-                            direction=direction
+                            direction=direction,
+                            description=cls.description
                         )
 
                 if self.templates.foreach_template:
@@ -143,7 +145,8 @@ class MacroBuilderC(MacroBuilderTemplate):
                     yield "classes", self.generate_foreach_macro(
                         branch_name=branch_name,
                         branch_path=branch_path,
-                        class_name=cls.name
+                        class_name=cls.name,
+                        description=cls.description
                     )
 
 
@@ -167,13 +170,14 @@ class MacroBuilderC(MacroBuilderTemplate):
 
 
 
-    def generate_namespace_macro(self, branch_name: str, branch_path: str):
+    def generate_namespace_macro(self, branch_name: str, branch_path: str, namespace_display: str):
         if self.templates.namespace_template is None:
             return None
         
         return self.templates.namespace_template.substitute(
             namespace_name=branch_name,
             namespace_path=branch_path,
+            namespace_display=self.format_description(namespace_display)
         )
 
 
@@ -197,8 +201,7 @@ class MacroBuilderC(MacroBuilderTemplate):
             return None
         
         return self.templates.property_template.substitute(
-            description=" ".join((prop.description or "").splitlines()).replace("\\", "/"),
-
+            description=self.format_description(prop.description),
             namespace=branch_name,
             class_name=class_name,
             property_name=prop.name,
@@ -208,27 +211,29 @@ class MacroBuilderC(MacroBuilderTemplate):
 
 
 
-    def generate_enumerator_macro(self, branch_name: str, class_name: str, direction: str):
+    def generate_enumerator_macro(self, branch_name: str, class_name: str, direction: str, description: str | None = None):
         if self.templates.enumerator_template is None:
             return None
         
         return self.templates.enumerator_template.substitute(
             namespace=branch_name,
             class_name=class_name,
-            direction=direction
+            direction_lower=direction.lower(),
+            description=self.format_description(description)
 
         )
 
 
 
-    def generate_foreach_macro(self, branch_name: str, branch_path: str, class_name: str):
+    def generate_foreach_macro(self, branch_name: str, branch_path: str, class_name: str, description: str | None = None):
         if self.templates.foreach_template is None:
             return None
         
         return self.templates.foreach_template.substitute(
             namespace=branch_name,
             class_name=class_name,
-            namespace_path=branch_path
+            namespace_path=branch_path,
+            description=self.format_description(description)
         )
 
 

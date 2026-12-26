@@ -113,7 +113,6 @@ HRESULT WMI_collect_instances_from_enumerator(
                 IWbemClassObject_Release(output_instances[i]);
                 output_instances[i] = NULL;
             }
-                
 
             for (ULONG i = 0; i < returned; i++)
                 IWbemClassObject_Release(buffer[i]);
@@ -125,14 +124,12 @@ HRESULT WMI_collect_instances_from_enumerator(
         {
             for (ULONG i = 0; i < returned; i++)
                 IWbemClassObject_Release(buffer[i]);
-            
+
             for (size_t i = 0; i < total; i++)
             {
                 IWbemClassObject_Release(output_instances[i]);
                 output_instances[i] = NULL;
-        }
             }
-                
 
             return WBEM_E_BUFFER_TOO_SMALL;
         }
@@ -141,9 +138,7 @@ HRESULT WMI_collect_instances_from_enumerator(
         for (ULONG i = 0; i < returned; i++)
             output_instances[total + i] =  buffer[i];
 
-        
-
-        
+   
             
 
         total += returned;

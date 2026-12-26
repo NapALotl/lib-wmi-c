@@ -1,3 +1,14 @@
+/**
+ * @brief Iterates over all instances of ${class_name}.
+ *
+ * ${description}
+ *
+ * @param consumer Callback invoked for each instance.
+ * @param ctx User-defined callback context.
+ * @return HRESULT indicating success or failure.
+ *
+ * @note COM must be initialized on the calling thread.
+ */
 #define WMI_FOREACH_${namespace}_${class_name}(consumer, ctx) \
     WMI_foreach_instance(   \
         L"${namespace_path}",   \
