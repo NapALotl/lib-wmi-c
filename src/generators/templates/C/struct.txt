@@ -1,0 +1,54 @@
+/**
+ * @brief ${class_name}
+ *
+ * ${description}
+ */
+typedef struct {
+${fields}
+
+    struct {
+        ${available_fields}
+    } available;
+} WMI_${namespace}_${class_name};
+
+
+static inline void WMI_free_struct_${namespace}_${class_name}(
+    WMI_${namespace}_${class_name}* data
+)
+{
+    if (data == NULL)
+        return;
+
+${cleanup_values}
+
+    *data = (WMI_${namespace}_${class_name}){0};
+}
+
+
+static inline HRESULT WMI_read_struct_${namespace}_${class_name}(
+    IWbemClassObject* instance,
+    WMI_${namespace}_${class_name}* output,
+    bool allow_missing_properties
+)
+{
+    if (instance == NULL || output == NULL)
+        return E_POINTER;
+
+    HRESULT hr = S_OK;
+    bool missing_properties = false;
+
+    WMI_${namespace}_${class_name} tmp = {0};
+
+${read_values}
+
+    WMI_free_struct_${namespace}_${class_name}(output);
+
+    *output = tmp;
+
+    return missing_properties ? S_FALSE : S_OK;
+
+cleanup:
+    WMI_free_struct_${namespace}_${class_name}(&tmp);
+
+    return hr;
+}

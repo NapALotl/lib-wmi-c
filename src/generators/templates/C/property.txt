@@ -9,7 +9,7 @@
  *
  * CIM type: ${cim_type}
  */
-#define WMI_GET_${namespace}_${class_name}_${property_name}_${type_suffix}(instance, output_value)   \
+#define ${macro_name}(instance, output_value)   \
     WMI_get_property_from_class_instance(   \
         (instance), \
         L"${property_name}",    \
