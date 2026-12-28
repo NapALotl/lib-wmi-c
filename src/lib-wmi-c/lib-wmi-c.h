@@ -6,5 +6,6 @@
 #include "../generated/wmi-namespaces.h"
 #include "../generated/wmi-classes.h"
 #include "../generated/wmi-properties.h"
+#include "../generated/wmi-structs.h"
 
 #endif

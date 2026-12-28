@@ -21,6 +21,7 @@ class MacroTemplates:
     foreach_template: Template | None = None
     namespace_template: Template | None = None
     enumerator_template : Template | None = None
+    struct_template: Template | None = None
 
     missing_template_OK : bool = False
 
@@ -38,6 +39,9 @@ class MacroTemplates:
             if not self.namespace_template:
                 raise ValueError("Template namespace is missing")
 
+            if not self.struct_template:
+                raise ValueError("Template struct is missing")
+
 
 class MacroBuilderTemplate(ABC):
 
@@ -47,7 +51,8 @@ class MacroBuilderTemplate(ABC):
             templates: MacroTemplates,
             output_dir: str,
             allow_duplicate_names: bool,
-            category_list: list[str]
+            category_list: list[str],
+            duplicate_name_patterns: dict[str, str]
             ):
         super().__init__()
 
@@ -67,6 +72,8 @@ class MacroBuilderTemplate(ABC):
         self.categorys = category_list
 
         self.allow_duplicate_names = allow_duplicate_names
+
+        self.DUPLICATE_NAME_PATTERNS = duplicate_name_patterns
 
 
 
@@ -99,46 +106,51 @@ class MacroBuilderTemplate(ABC):
         )
 
 
-    def check_for_duplicate_macros(self, file_list: list[str]):
+    def check_for_duplicate_names(self, file_list: list[str]):
 
-        MACRO_NAME_PATTERN = re.compile(
-           r"^[ \t]*#[ \t]*define[ \t]+([^\s(]+)"
-        )
 
-        macro_names: dict[str, list[tuple[str, int]]] = {}
+        names: dict[str, list[tuple[str, int, str]]] = {}
 
         for file in file_list:
             with open(file, "r", encoding="utf-8") as f:
+
                 for line_number, line in enumerate(f, start=1):
-                    match = MACRO_NAME_PATTERN.match(line)
 
-                    if not match:
-                        continue
+                    for category, pattern in self.DUPLICATE_NAME_PATTERNS.items():
 
-                    macro_name = match.group(1)
+                        match = pattern.match(line)
 
-                    macro_names.setdefault(macro_name, []).append((file, line_number))
+                        if not match:
+                            continue
+
+                        name = match.group(1)
+
+                        names.setdefault(name, []).append(
+                            (file, line_number, category)
+                        )
+
+                        break
 
         duplicates = {
             name: locations
-            for name, locations in macro_names.items()
+            for name, locations in names.items()
             if len(locations) > 1
         }
 
         for name, locations in duplicates.items():
 
-            message = f"Duplicate macro: {name}\n"
+            message = f"Duplicate name: {name}\n"
+
             message += "\n".join(
-                f"  {file}:{line}"
-                for file, line in locations
+                f"  [{category}] {file}:{line}"
+                for file, line, category in locations
             )
 
             print(message)
 
-
         if duplicates and not self.allow_duplicate_names:
             raise ValueError(
-                f"Found {len(duplicates)} duplicate macro names!"
+                f"Found {len(duplicates)} duplicate names!"
             )
 
     
@@ -197,7 +209,7 @@ class MacroBuilderTemplate(ABC):
                 file.close()
 
 
-            self.check_for_duplicate_macros([tmp for tmp, path in paths.values()])
+            self.check_for_duplicate_names([tmp for tmp, path in paths.values()])
             
 
 
